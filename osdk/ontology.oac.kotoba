@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-1610
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.sawmillplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-1610")
+  (:iri-base "https://itonami.cloud/ns/sawmill-plant-operations#")
+
+  (class :sawmill-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:sawmill-plant-operations/DomainGovernedArtifact])
+    (:primary-key :sawmill-plant-operations/batchId)
+    (:required [:sawmill-plant-operations/batchId :sawmill-plant-operations/lumberGrade :sawmill-plant-operations/volumeCubicMeters :sawmill-plant-operations/moistureContentPercent :sawmill-plant-operations/loggedAt :sawmill-plant-operations/kilnAssigned])
+    (:invariant "All proposed actions must have effect :propose only; no direct equipment operation authority.")
+    (:meaning "Autonomous LLM advisor that proposes plant operations coordination actions under governor oversight."))
+
+  (class :sawmill-plant-operations/MaintenanceSchedule
+    (:extends [:kotoba/Resource])
+    (:implements [:sawmill-plant-operations/DomainGovernedArtifact])
+    (:primary-key :sawmill-plant-operations/scheduleId)
+    (:required [:sawmill-plant-operations/scheduleId :sawmill-plant-operations/equipmentType :sawmill-plant-operations/scheduledDate :sawmill-plant-operations/estimatedDurationHours :sawmill-plant-operations/approved :sawmill-plant-operations/notes :sawmill-plant-operations/equipmentId])
+    (:invariant "Governor must enforce closed op allowlist, closed proposal-effect allowlist, and propose-only effect constraint.")
+    (:meaning "Independent governor that validates and gates each proposed action against hard invariants and closed allowlists."))
+
+  (class :sawmill-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:sawmill-plant-operations/DomainGovernedArtifact])
+    (:primary-key :sawmill-plant-operations/concernId)
+    (:required [:sawmill-plant-operations/concernId :sawmill-plant-operations/concernType :sawmill-plant-operations/severityLevel :sawmill-plant-operations/flaggedAt :sawmill-plant-operations/escalated :sawmill-plant-operations/resolvedAt :sawmill-plant-operations/equipmentId])
+    (:invariant "Entries are never modified or deleted; each entry is cryptographically chained to its predecessor.")
+    (:meaning "Immutable, append-only ledger recording every governor decision and operator action for full traceability."))
+
+  (class :sawmill-plant-operations/LumberShipment
+    (:extends [:kotoba/Resource])
+    (:implements [:sawmill-plant-operations/DomainGovernedArtifact])
+    (:primary-key :sawmill-plant-operations/shipmentId)
+    (:required [:sawmill-plant-operations/shipmentId :sawmill-plant-operations/destinationRegion :sawmill-plant-operations/totalVolumeCubicMeters :sawmill-plant-operations/dispatchedAt :sawmill-plant-operations/carrierName :sawmill-plant-operations/delivered :sawmill-plant-operations/batchId])
+    (:invariant "Moisture content must be recorded within 0-100 percent range; volume must be positive.")
+    (:meaning "Domain entity representing logged lumber production data with grade, volume, and moisture metrics."))
+
+  (class :sawmill-plant-operations/PlantEquipment
+    (:extends [:kotoba/Resource])
+    (:implements [:sawmill-plant-operations/DomainGovernedArtifact])
+    (:primary-key :sawmill-plant-operations/equipmentId)
+    (:required [:sawmill-plant-operations/equipmentId :sawmill-plant-operations/equipmentName :sawmill-plant-operations/equipmentCategory :sawmill-plant-operations/lastMaintenanceDate :sawmill-plant-operations/operationalStatus :sawmill-plant-operations/installYear :sawmill-plant-operations/shipmentId])
+    (:invariant "Every SafetyConcern instance must have escalated=true before any resolution action is permitted.")
+    (:meaning "Policy ensuring all safety concerns are automatically escalated to the human operator regardless of severity."))
+
+  (class :sawmill-plant-operations/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:sawmill-plant-operations/DomainGovernedArtifact])
+    (:primary-key :sawmill-plant-operations/entryId)
+    (:required [:sawmill-plant-operations/entryId :sawmill-plant-operations/actionType :sawmill-plant-operations/proposedBy :sawmill-plant-operations/governorVerdict :sawmill-plant-operations/recordedAt :sawmill-plant-operations/immutable :sawmill-plant-operations/batchId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An append-only audit record capturing each governor decision or operator action within the sawmill plant operations."))
+
+  (relation :sawmill-plant-operations/batchContainsLumber
+    (:from :sawmill-plant-operations/ProductionBatch)
+    (:to :sawmill-plant-operations/LumberShipment)
+    (:foreign-key :sawmill-plant-operations/batchId))
+
+  (relation :sawmill-plant-operations/equipmentRequiresMaintenance
+    (:from :sawmill-plant-operations/PlantEquipment)
+    (:to :sawmill-plant-operations/MaintenanceSchedule)
+    (:foreign-key :sawmill-plant-operations/equipmentId))
+
+  (relation :sawmill-plant-operations/equipmentHasSafetyConcern
+    (:from :sawmill-plant-operations/PlantEquipment)
+    (:to :sawmill-plant-operations/SafetyConcern)
+    (:foreign-key :sawmill-plant-operations/equipmentId))
+
+  (relation :sawmill-plant-operations/actionRecordedInLedger
+    (:from :sawmill-plant-operations/ProductionBatch)
+    (:to :sawmill-plant-operations/AuditLedgerEntry)
+    (:foreign-key :sawmill-plant-operations/batchId))
+
+  (relation :sawmill-plant-operations/shipmentIncludesEquipment
+    (:from :sawmill-plant-operations/LumberShipment)
+    (:to :sawmill-plant-operations/PlantEquipment)
+    (:foreign-key :sawmill-plant-operations/shipmentId))
+
+  (action :sawmill-plant-operations/log-production-batch
+    (:target :sawmill-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Record a new lumber production batch with grade, volume, and moisture-content data into the plant operations ledger."))
+
+  (action :sawmill-plant-operations/schedule-maintenance
+    (:target :sawmill-plant-operations/MaintenanceSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Propose a maintenance schedule for saw-blade, planer, or kiln equipment based on usage and condition data."))
+
+  (action :sawmill-plant-operations/flag-safety-concern
+    (:target :sawmill-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Surface an equipment, kiln-fire, or dust-hazard safety concern that always escalates to the operator."))
+
+  (action :sawmill-plant-operations/coordinate-shipment
+    (:target :sawmill-plant-operations/LumberShipment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Propose an outbound lumber shipment coordination linking production batches to a destination and carrier."))
+
+  (action :sawmill-plant-operations/approve-maintenance
+    (:target :sawmill-plant-operations/MaintenanceSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Operator approval of a proposed maintenance schedule, transitioning it from proposed to approved state."))
+
+  (action :sawmill-plant-operations/resolve-safety-concern
+    (:target :sawmill-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark an escalated safety concern as resolved after corrective action has been taken."))
+
+)
